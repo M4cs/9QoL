@@ -292,7 +292,8 @@ internal static class OptionsMenuPatches
                 string start = HotkeyQol.KeyLabel(NineQoLPlugin.StartBattleKey.Value, UnityEngine.InputSystem.Key.Space);
                 string reroll = HotkeyQol.KeyLabel(NineQoLPlugin.KingRerollKey.Value, UnityEngine.InputSystem.Key.F);
                 string preview = HotkeyQol.KeyLabel(NineQoLPlugin.CataclysmPreviewKey.Value, UnityEngine.InputSystem.Key.V);
-                rows.HotkeysTitle.text = $"HOTKEYS: BATTLE {start} / REROLL {reroll} / EVENT PLOTS {preview}";
+                string discard = HotkeyQol.KeyLabel(NineQoLPlugin.DiscardCardKey.Value, UnityEngine.InputSystem.Key.X);
+                rows.HotkeysTitle.text = $"HOTKEYS: BATTLE {start} / REROLL {reroll} / PREVIEW {preview} / WELL {discard}";
             }
         }
 

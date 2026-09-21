@@ -13,7 +13,7 @@ public class NineQoLPlugin : BasePlugin
 {
     public const string PluginGuid = "dev.oglabs.9kings.qol";
     public const string PluginName = "9 Qualities of Life";
-    public const string PluginVersion = "1.0.1";
+    public const string PluginVersion = "1.0.2";
 
     internal static ManualLogSource Logger;
 
@@ -35,6 +35,7 @@ public class NineQoLPlugin : BasePlugin
     internal static ConfigEntry<string> StartBattleKey;
     internal static ConfigEntry<string> KingRerollKey;
     internal static ConfigEntry<string> CataclysmPreviewKey;
+    internal static ConfigEntry<string> DiscardCardKey;
     internal static ConfigEntry<bool> PlotLevelLabels;
     internal static ConfigEntry<string> PlotLevelLabelFormat;
     internal static ConfigEntry<float> PlotLevelLabelScale;
@@ -97,7 +98,7 @@ public class NineQoLPlugin : BasePlugin
             "'auto' samples the game's blessing popup colour instead.");
 
         HotkeysEnabled = Config.Bind("Hotkeys", "Enabled", true,
-            "Keyboard shortcuts during the placing phase: start the battle and reroll the king offer.");
+            "Keyboard shortcuts during the placing phase: start battle, reroll the king offer, preview event plots and discard a hovered hand card into the well.");
         StartBattleKey = Config.Bind("Hotkeys", "StartBattleKey", "Space",
             "Key that presses the START BATTLE button (Unity InputSystem key name, e.g. Space, Enter, F1). 'None' disables.");
         KingRerollKey = Config.Bind("Hotkeys", "KingRerollKey", "F",
@@ -106,6 +107,9 @@ public class NineQoLPlugin : BasePlugin
         CataclysmPreviewKey = Config.Bind("Hotkeys", "CataclysmPreviewKey", "V",
             "Hold this key during the placing phase to mark the plots the upcoming blessing/cataclysm will hit, " +
             "the same way hovering the calendar entry does. 'None' disables.");
+        DiscardCardKey = Config.Bind("Hotkeys", "DiscardCardKey", "X",
+            "Press while hovering a card in your hand to discard it into the well, using the game's normal rules and bonuses. " +
+            "One card per press; no dragging required. 'None' disables. Choose a key not used by another action.");
 
         PlotLevelLabels = Config.Bind("Plots", "PlotLevelLabels", true,
             "Show an always-visible level label on every occupied plot.");

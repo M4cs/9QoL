@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Cards;
 using Core;
+using Core.Itens;
 using Core.Levels;
 using GameplayInterface;
 using HarmonyLib;
@@ -221,15 +222,15 @@ internal static class SpeedupQol
 
     // Card widgets are spawned constantly (hand, loot, shop); set their
     // animator speed the moment they are set up instead of waiting for a sweep.
-    [HarmonyPatch(typeof(HandCard), nameof(HandCard.Setup))]
+    [HarmonyPatch(typeof(HandCard), nameof(HandCard.Setup), new[] { typeof(CardSo) })]
     [HarmonyPostfix]
     private static void HandCardSetup_Postfix(HandCard __instance) => SpeedUpWidget(__instance != null ? __instance.Animator : null);
 
-    [HarmonyPatch(typeof(HandCard), nameof(HandCard.SetupAsVisualOnly))]
+    [HarmonyPatch(typeof(HandCard), nameof(HandCard.SetupAsVisualOnly), new[] { typeof(CardSo) })]
     [HarmonyPostfix]
     private static void HandCardVisual_Postfix(HandCard __instance) => SpeedUpWidget(__instance != null ? __instance.Animator : null);
 
-    [HarmonyPatch(typeof(DiplomatCard), nameof(DiplomatCard.Setup))]
+    [HarmonyPatch(typeof(DiplomatCard), nameof(DiplomatCard.Setup), new[] { typeof(CardSo) })]
     [HarmonyPostfix]
     private static void DiplomatSetup_Postfix(DiplomatCard __instance) => SpeedUpWidget(__instance != null ? __instance.Animator : null);
 

@@ -29,6 +29,7 @@ internal static class PlotLevelLabels
     private static readonly Dictionary<int, Label> Labels = new();
     private static readonly Color NormalColor = Color.white;
     private static readonly Color MaxColor = new(1f, 0.84f, 0.3f);
+    private static readonly Color PreviewColor = new(0.35f, 1f, 0.55f);
     private static float _nextSweep;
     private static bool _dirty;
     private static bool _dumped;
@@ -54,9 +55,10 @@ internal static class PlotLevelLabels
     internal static void Tick()
     {
         float now = Time.unscaledTime;
+        bool previewing = CardQolPatches.TryGetDraggedCard(out var draggedCard);
         if (!_dirty && now < _nextSweep)
             return;
-        _nextSweep = now + 0.5f;
+        _nextSweep = now + (previewing ? 0.15f : 0.5f);
         _dirty = false;
 
         try
@@ -78,7 +80,7 @@ internal static class PlotLevelLabels
             {
                 var area = areas[i];
                 if (area != null)
-                    UpdateArea(area);
+                    UpdateArea(area, previewing ? draggedCard : null);
             }
         }
         catch (Exception ex)
@@ -109,7 +111,7 @@ internal static class PlotLevelLabels
         }
     }
 
-    private static void UpdateArea(KingdomArea area)
+    private static void UpdateArea(KingdomArea area, CardSo draggedCard)
     {
         int id = area.GetInstanceID();
         Labels.TryGetValue(id, out var label);
@@ -142,9 +144,29 @@ internal static class PlotLevelLabels
             return;
         }
 
-        int level = SafeLevel(placed, out int max, out bool limitless);
+        int level = SafeLevel(placed, out int storedLevel, out int max, out bool limitless);
         string text = FormatLabel(level, max, limitless);
-        bool atMax = !limitless && max > 0 && max < 99 && level >= max;
+        if (storedLevel != level)
+            text += $"  [stored {storedLevel}]";
+
+        int increase = 0;
+        bool preview = draggedCard != null &&
+                       CardQolPatches.TryGetUpgradePreview(area, draggedCard, out increase);
+        if (preview)
+        {
+            int nextEffective = level + increase;
+            if (!limitless && max > 0 && max < 99)
+                nextEffective = Math.Min(nextEffective, max);
+            // Keep the label's footprint stable while dragging: replace only
+            // the effective level before the slash and color that number.
+            // Stored regression state remains visible but does not gain a
+            // second side-by-side projection.
+            text = FormatLabel(nextEffective, max, limitless);
+            text = ColorFirstNumber(text, nextEffective, "#59FF8C");
+            if (storedLevel != level)
+                text += $"  [stored {storedLevel}]";
+        }
+        bool atMax = !limitless && max > 0 && max < 99 && storedLevel >= max;
 
         if (label == null)
         {
@@ -159,10 +181,12 @@ internal static class PlotLevelLabels
             label.Text.text = text;
             label.LastText = text;
         }
-        if (atMax != label.MaxTint)
+        Color wantedColor = preview ? PreviewColor : atMax ? MaxColor : NormalColor;
+        bool wantedTint = preview || atMax;
+        if (wantedTint != label.MaxTint || label.Text.color != wantedColor)
         {
-            label.Text.color = atMax ? MaxColor : NormalColor;
-            label.MaxTint = atMax;
+            label.Text.color = wantedColor;
+            label.MaxTint = wantedTint;
         }
 
         Place(area, label);
@@ -170,16 +194,16 @@ internal static class PlotLevelLabels
             label.Go.SetActive(true);
     }
 
-    private static int SafeLevel(CardSo placed, out int max, out bool limitless)
+    private static int SafeLevel(CardSo placed, out int storedLevel, out int max, out bool limitless)
     {
         int level = 0;
+        storedLevel = 0;
         max = 0;
         limitless = false;
         try { level = placed.TooltipLevel; } catch { }
+        try { storedLevel = placed.CardLevel; } catch { }
         if (level <= 0)
-        {
-            try { level = placed.CardLevel; } catch { }
-        }
+            level = storedLevel;
         try { max = placed.MaxLevel; } catch { }
         try { limitless = placed.LimitlessLevels; } catch { }
         return level;
@@ -200,6 +224,16 @@ internal static class PlotLevelLabels
         return format.Replace("{level}", level.ToString())
                      .Replace("{max}", max.ToString())
                      .Trim();
+    }
+
+    private static string ColorFirstNumber(string text, int number, string color)
+    {
+        string value = number.ToString();
+        int index = text.IndexOf(value, StringComparison.Ordinal);
+        if (index < 0)
+            return text;
+        return text.Insert(index + value.Length, "</color>")
+                   .Insert(index, $"<color={color}>");
     }
 
     private static Label Create(KingdomArea area)

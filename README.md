@@ -29,7 +29,9 @@
 | 🃏 | **Card level counts** | Loot, shop and hand cards show how many of that card you own at each level (`Lv. 1: 2   Lv. 2: 1`). Spot the pending level-up before you pick. |
 | 🔵 | **Upgrade plot glow** | Pick up a card and every plot it would *level up* lights up with the game's own plot marker. No more hovering plot by plot. |
 | 🏷️ | **Plot level labels** | Every occupied plot shows `Lv 2/4` on the map at all times. Gold when maxed. |
-| ⌨️ | **Hotkeys** | **Space** starts the battle. **F** rerolls the king. Hold **V** to see which plots the next blessing or cataclysm will hit. |
+| ⌨️ | **Hotkeys** | **Space** starts the battle. **F** rerolls the king. Hold **V** to preview event plots. Hover a hand card and press **X** to send it to the well. |
+| 🔁 | **Quest-aware restart** | The game's **R** quick restart retries the active quest through the quest loader while preserving normal-run restart behavior. |
+| 📈 | **Predictive level labels** | Drag a matching card or wildcard to highlight upgrade targets and preview effective/stored levels, including regression offsets. |
 | 🚀 | **Faster animations** | Card reveals, fades, popups and level-up chains run at 2x between battles, UI animators run at 1.5x, and the pause between end-of-wave events is halved. Combat speed is untouched. |
 | 🖥️ | **FPS limit** | Cap the frame rate from inside a run, not just the main menu. |
 
@@ -73,9 +75,12 @@ Requires 9 Kings on Steam (Unity 6000.3, IL2CPP) and BepInEx 6.0.0-be.755 or new
 | `Space` | Start battle | Placing phase |
 | `F` | Reroll the king's offer | Placing phase, when the reroll button is shown |
 | `V` (hold) | Mark the plots the next blessing / cataclysm will hit | Placing phase |
+| `X` | Discard the hand card under the mouse into the well | Placing phase, when the well accepts the card |
 | `3x` button | Cycle 3x → 4x → 10x | During battle |
 
 Keys are configurable. Avoid keys the game already uses: `R` (quick restart), `C`, `I`, `K`, `O`, `P`, `Q`, `Tab`, `1` `2` `3`.
+
+The well shortcut discards **one card per press**, with the same turn cost, bonuses and restrictions as a normal drop into the well. Hover the card without dragging it. It ignores loot/shop previews, covered cards, open pause/policy screens and focused text fields. Set `DiscardCardKey = None` to disable just this shortcut, or turn off Hotkeys in the mod's options tab. Give it its own binding; sharing a key with another mod hotkey suppresses discarding.
 
 ## ⚙️ Configuration
 
@@ -104,6 +109,7 @@ Everything lives in `BepInEx/config/dev.oglabs.9kings.qol.cfg` (created on first
 | `PlotLevelLabelVerticalOffset` | `-0.3` | Label position in plot heights (0 = centre, -0.5 = bottom corner). |
 | `Hotkeys.Enabled` | `true` | Keyboard shortcuts on/off. |
 | `StartBattleKey` / `KingRerollKey` / `CataclysmPreviewKey` | `Space` / `F` / `V` | Key names from Unity's InputSystem. `None` disables one. |
+| `DiscardCardKey` | `X` | Send the hovered hand card to the well, once per press. `None` disables. |
 | `FasterAnimations` | `true` | Master switch for the three speed-ups below. |
 | `IdleTimeScale` | `2` | Game speed held while no battle is running. 1 = off. |
 | `UiAnimatorSpeed` | `1.5` | Playback speed of the gameplay UI's animators. |
@@ -118,7 +124,7 @@ Everything lives in `BepInEx/config/dev.oglabs.9kings.qol.cfg` (created on first
 - **Upgrade glow.** The game marks blessing / cataclysm plots by toggling a marker object on each plot. The mod toggles the same object for every plot where the game's own placement check says the held card would go on top of an existing one.
 - **Plot labels.** World-space TextMeshPro objects parented to each plot, using the plot's own damage-text font and sorting layer.
 - **Faster animations.** Almost every fade, reveal and popup in the game runs on scaled time through the game's `Progress` helper, so holding the time scale at 2x between battles speeds all of them at once. The boost only engages while a between-battle screen is up and no enemy is alive.
-- **Hotkeys** press the real buttons, so the game's own sound effects and state changes happen exactly as with a click.
+- **Hotkeys** press the real buttons. The well shortcut uses the game's drag-release and well-placement handlers, preserving discard effects, bonuses and turn consumption.
 
 ## 🛠️ Build from source
 
@@ -127,6 +133,14 @@ dotnet build NineQoL.csproj -c Release
 ```
 
 The project references BepInEx and the game's generated interop assemblies straight out of the game folder (`GamePath` in the csproj, or the `NINEKINGS_PATH` environment variable) and copies the DLL into `BepInEx/plugins/` and `dist/` after every build.
+
+Run the regression checks after building (replace `../..` if your game folder is elsewhere):
+
+```
+dotnet run --project tests/NineQoL.SmokeTests.csproj -c Release -- "../.." "dist/NineQoL.dll"
+```
+
+These check hotkey routing with game doubles and resolve the built Harmony patches against the installed interop assemblies, including an added-overload regression. See [tests/README.md](tests/README.md) for the remaining in-game checks.
 
 <details>
 <summary><b>Releasing</b></summary>

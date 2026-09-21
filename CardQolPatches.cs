@@ -8,6 +8,7 @@ using Core.Kingdoms;
 using GameplayInterface;
 using HarmonyLib;
 using Il2CppInterop.Runtime;
+using Spells;
 using TMPro;
 using UnityEngine;
 
@@ -34,28 +35,29 @@ internal static class CardQolPatches
 
     private static readonly Dictionary<int, TMP_Text> BreakdownLabels = new();
 
-    [HarmonyPatch(typeof(DiplomatCard), nameof(DiplomatCard.Setup))]
+    [HarmonyPatch(typeof(DiplomatCard), nameof(DiplomatCard.Setup), new[] { typeof(CardSo) })]
     [HarmonyPostfix]
     private static void DiplomatSetup_Postfix(DiplomatCard __instance, CardSo card)
         => HandleCardWidget(__instance, card, "DiplomatCard");
 
-    [HarmonyPatch(typeof(MerchantCard), nameof(MerchantCard.Setup))]
+    [HarmonyPatch(typeof(MerchantCard), nameof(MerchantCard.Setup), new[] { typeof(CardSo), typeof(int) })]
     [HarmonyPostfix]
     private static void MerchantSetup_Postfix(MerchantCard __instance, CardSo card)
         => HandleCardWidget(__instance, card, "MerchantCard");
 
-    [HarmonyPatch(typeof(CardPreview), nameof(CardPreview.SetCard))]
+    [HarmonyPatch(typeof(CardPreview), nameof(CardPreview.SetCard), new[] { typeof(CardSo) })]
     [HarmonyPostfix]
     private static void SetCard_Postfix(CardPreview __instance, CardSo card)
         => HandleCardWidget(__instance, card, "CardPreview");
 
     // The post-battle "PICK YOUR LOOT" screen uses HandCard widgets.
-    [HarmonyPatch(typeof(HandCard), nameof(HandCard.Setup))]
+    [HarmonyPatch(typeof(HandCard), nameof(HandCard.Setup), new[] { typeof(CardSo) })]
     [HarmonyPostfix]
     private static void HandCardSetup_Postfix(HandCard __instance, CardSo card)
         => HandleCardWidget(__instance, card, "HandCard.Setup");
 
-    [HarmonyPatch(typeof(HandCard), nameof(HandCard.SetupAsVisualOnly))]
+    // Specify the signature: newer builds have multiple visual-only overloads.
+    [HarmonyPatch(typeof(HandCard), nameof(HandCard.SetupAsVisualOnly), new[] { typeof(CardSo) })]
     [HarmonyPostfix]
     private static void HandCardVisual_Postfix(HandCard __instance, CardSo card)
         => HandleCardWidget(__instance, card, "HandCard.SetupAsVisualOnly");
@@ -277,19 +279,11 @@ internal static class CardQolPatches
     [HarmonyPostfix]
     private static void Dragging_Postfix(KingdomArea __instance, bool dragging)
     {
-        try
-        {
-            if (__instance == null)
-                return;
-            if (dragging && NineQoLPlugin.UpgradeGlow.Value)
-                SetGlow(__instance, IsUpgradeTarget(__instance, SelectedCard()));
-            else
-                SetGlow(__instance, false);
-        }
-        catch (Exception ex)
-        {
-            LogGlowError("Upgrade glow (drag) failed", ex);
-        }
+        // Predictive level text is the upgrade highlight. Do not touch the
+        // plot's m_OverrideColor nullable: some quest/early-game plot prefabs
+        // expose a null native value that Il2CppInterop cannot wrap safely.
+        if (!dragging && Glowing.Count > 0)
+            ClearAllGlow();
     }
 
     // Tint style only: the game's hover tint is blocked while an override
@@ -334,6 +328,12 @@ internal static class CardQolPatches
     /// </summary>
     internal static void TickGlow()
     {
+        // Kept as an entry point for existing callers. Upgrade highlighting is
+        // now rendered by PlotLevelLabels without mutating game-owned visuals.
+        if (Glowing.Count > 0)
+            ClearAllGlow();
+        return;
+#pragma warning disable CS0162
         float now = Time.unscaledTime;
         if (now < _nextGlowRefresh)
             return;
@@ -379,6 +379,7 @@ internal static class CardQolPatches
         {
             LogGlowError("Upgrade glow refresh failed", ex);
         }
+#pragma warning restore CS0162
     }
 
     internal static void ClearAllGlow()
@@ -402,7 +403,7 @@ internal static class CardQolPatches
         GlowingAreas.Clear();
     }
 
-    private static CardSo SelectedCard()
+    internal static CardSo SelectedCard()
     {
         CardSo card = null;
         var hover = GameplayUI.HoverCardView;
@@ -419,8 +420,35 @@ internal static class CardQolPatches
     /// from our visual-only refresh breaks placement for cards whose transient
     /// placement context has already been consumed by the first call.</summary>
     private static bool IsUpgradeTarget(KingdomArea area, CardSo selected)
+        => TryGetUpgradePreview(area, selected, out _);
+
+    internal static bool TryGetDraggedCard(out CardSo selected)
     {
-        if (selected == null || selected.IsSpell)
+        selected = null;
+        try
+        {
+            if (GameplayUI.Instance == null)
+                return false;
+            var hover = GameplayUI.HoverCardView;
+            if (hover == null || !hover.IsDragging)
+                return false;
+            selected = SelectedCard();
+            return selected != null;
+        }
+        catch
+        {
+            selected = null;
+            return false;
+        }
+    }
+
+    /// <summary>Returns the number of effective levels this drag would add.
+    /// This deliberately reads card data only; it never invokes placement
+    /// methods or activates game-owned placement objects.</summary>
+    internal static bool TryGetUpgradePreview(KingdomArea area, CardSo selected, out int increase)
+    {
+        increase = 0;
+        if (area == null || selected == null)
             return false;
         if (!area.Unlocked || !area.HasPlaced)
             return false;
@@ -429,30 +457,68 @@ internal static class CardQolPatches
         if (placed == null)
             return false;
 
-        string selectedName;
-        string placedName;
+        int storedLevel;
+        int effectiveLevel;
+        int maxLevel;
         try
         {
-            selectedName = selected.ItemNameString;
-            placedName = placed.ItemNameString;
+            storedLevel = placed.CardLevel;
+            effectiveLevel = placed.TooltipLevel;
+            maxLevel = placed.MaxLevel;
         }
         catch
         {
             return false;
         }
 
-        if (string.IsNullOrEmpty(selectedName) || selectedName != placedName)
+        bool limitless;
+        try { limitless = placed.LimitlessLevels || maxLevel <= 0 || maxLevel >= 99; }
+        catch { limitless = false; }
+        if (!limitless && storedLevel >= maxLevel)
             return false;
 
+        // Wildcard spells upgrade any occupied, non-maxed plot. Both normal
+        // and chaos variants expose the exact number of levels they add.
         try
         {
-            return placed.LimitlessLevels || placed.MaxLevel <= 0 || placed.MaxLevel >= 99 ||
-                   placed.CardLevel < placed.MaxLevel;
+            var wildcard = selected.TryCast<Wildcard>();
+            if (wildcard != null)
+                increase = Math.Max(1, wildcard.m_IncreaseLevels);
+            else
+            {
+                var chaosWildcard = selected.TryCast<ChaosWildcard>();
+                if (chaosWildcard != null)
+                    increase = Math.Max(1, chaosWildcard.increaseLevels);
+            }
         }
         catch
         {
-            return false;
+            increase = 0;
         }
+
+        if (increase == 0)
+        {
+            if (selected.IsSpell)
+                return false;
+            string selectedName;
+            string placedName;
+            try
+            {
+                selectedName = selected.ItemNameString;
+                placedName = placed.ItemNameString;
+            }
+            catch
+            {
+                return false;
+            }
+            if (string.IsNullOrEmpty(selectedName) || selectedName != placedName)
+                return false;
+            increase = 1;
+        }
+
+        if (!limitless)
+            increase = Math.Min(increase, Math.Max(0, maxLevel - storedLevel));
+        return increase > 0 && effectiveLevel >= 0;
     }
 
     private static void SetGlow(KingdomArea area, bool on)

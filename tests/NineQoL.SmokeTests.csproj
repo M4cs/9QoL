@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GamePath Condition="'$(GamePath)' == '' And '$(NINEKINGS_PATH)' != ''">$(NINEKINGS_PATH)</GamePath>
+    <GamePath Condition="'$(GamePath)' == ''">$(MSBuildProjectDirectory)\..\..\..</GamePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\HotkeyQol.cs" Link="HotkeyQol.cs" />
+    <Compile Include="..\WellHotkeyQol.cs" Link="WellHotkeyQol.cs" />
+    <Reference Include="0Harmony" HintPath="$(GamePath)\BepInEx\core\0Harmony.dll" />
+  </ItemGroup>
+</Project>

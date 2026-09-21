@@ -14,6 +14,7 @@ namespace NineQoL;
 /// as mouse clicks:
 ///   - Start Battle      (default: Space) — presses the placing view's START button.
 ///   - King reroll       (default: F)     — presses the king-face reroll button.
+///   - Discard hand card (default: X)     — sends the card under the mouse to the well.
 ///   - Event plot preview (default: V, hold) — shows the plots the upcoming
 ///     blessing/cataclysm will hit, exactly like hovering the calendar entry.
 /// The click hotkeys only fire while the placing view is up, the button is
@@ -28,9 +29,11 @@ internal static class HotkeyQol
     private static Key _startKey = Key.Space;
     private static Key _rerollKey = Key.F;
     private static Key _previewKey = Key.V;
+    private static Key _discardKey = Key.X;
     private static string _startKeyRaw;
     private static string _rerollKeyRaw;
     private static string _previewKeyRaw;
+    private static string _discardKeyRaw;
     private static bool _previewShown;
     private static float _errorMuteUntil;
 
@@ -62,7 +65,8 @@ internal static class HotkeyQol
 
             bool startPressed = _startKey != Key.None && keyboard[_startKey].wasPressedThisFrame;
             bool rerollPressed = _rerollKey != Key.None && keyboard[_rerollKey].wasPressedThisFrame;
-            if (!startPressed && !rerollPressed)
+            bool discardPressed = _discardKey != Key.None && keyboard[_discardKey].wasPressedThisFrame;
+            if (!startPressed && !rerollPressed && !discardPressed)
                 return;
 
             string blocked = WhyBlocked();
@@ -76,6 +80,15 @@ internal static class HotkeyQol
             var placing = GameplayUI.PlacingView;
             if (placing == null || !placing.gameObject.activeInHierarchy)
                 return;
+
+            if (discardPressed)
+            {
+                // Never discard and start a battle/reroll from the same press,
+                // including when the user assigns two actions to one key.
+                if (!startPressed && !rerollPressed && _discardKey != _previewKey)
+                    WellHotkeyQol.TryDiscardHoveredCard();
+                return;
+            }
 
             if (startPressed)
                 TryClick(placing.m_StartBattleBtn, "start battle");
@@ -198,6 +211,12 @@ internal static class HotkeyQol
             _previewKeyRaw = previewRaw;
             _previewKey = ParseKey(previewRaw, Key.V, "CataclysmPreviewKey");
         }
+        var discardRaw = NineQoLPlugin.DiscardCardKey.Value;
+        if (!ReferenceEquals(discardRaw, _discardKeyRaw))
+        {
+            _discardKeyRaw = discardRaw;
+            _discardKey = ParseKey(discardRaw, Key.X, "DiscardCardKey");
+        }
     }
 
     internal static Key ParseKey(string raw, Key fallback, string settingName)
@@ -207,7 +226,8 @@ internal static class HotkeyQol
         var trimmed = raw.Trim();
         if (trimmed.Equals("none", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("off", StringComparison.OrdinalIgnoreCase))
             return Key.None;
-        if (Enum.TryParse(trimmed, true, out Key key))
+        if (Enum.TryParse(trimmed, true, out Key key) && Enum.IsDefined(typeof(Key), key)
+            && key != Key.IMESelected)
             return key;
         NineQoLPlugin.Logger.LogWarning($"{settingName}: '{raw}' is not a known key name; using {fallback}.");
         return fallback;
