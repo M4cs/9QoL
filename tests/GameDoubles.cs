@@ -24,6 +24,7 @@ namespace UnityEngine.UI
     public class Button : UnityEngine.Component
     {
         public bool interactable = true;
+        public bool IsInteractable() => interactable;
         public ClickEvent onClick = new();
     }
     public class ClickEvent { public int Count; public void Invoke() => Count++; }
@@ -120,7 +121,7 @@ namespace Core
         public int Turns = 30;
         public Challenges.ChallengeDifficulty ChallengeDifficulty;
         public string ChallengeNameTerm;
-        public bool IsMultiplayer, IsDailyChallenge;
+        public bool IsMultiplayer, IsDailyChallenge, Running, WaitingToBegin;
         public bool HasTurns() => Turns > 0;
     }
     public class GameplayUI_PauseMenu_QuickRestart_AreYouSure
@@ -128,7 +129,22 @@ namespace Core
         public GameplayUI_PauseMenu controller;
         public void YesBtn_Click() { }
     }
-    public static class Wave { public static GameplayData Data = new(); }
+    public class WaveOptions
+    {
+        public bool AutoWaves = true;
+    }
+    public static class Wave
+    {
+        public static GameplayData Data = new();
+        public static WaveOptions Options = new();
+        public static bool AllowGoToNextWave = true, _pendingPlacedCardResolution;
+        public static int StartCalls;
+        public static void BeginNextWaveFromPlacedCard()
+        {
+            StartCalls++;
+            Data.WaitingToBegin = true;
+        }
+    }
     public class ThePit : UnityEngine.Component
     {
         public static ThePit Instance = new();
@@ -149,12 +165,17 @@ namespace Core
         }
     }
 }
+namespace Core.Kingdoms
+{
+    public static class KingdomAreaManager { public static bool LevelingUpTerrains; }
+}
 namespace Challenges
 {
     public enum ChallengeDifficulty { NotAChallenge, Hard }
 }
 namespace GameplayInterface
 {
+    public static class GameplayUI_Tutorial { public static bool IsPlaying; }
     public static class GameplayUI_PolicyView { public static bool IsVisible; }
     public class GameplayUI_HandCards : UnityEngine.Component
     {
