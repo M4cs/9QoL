@@ -4,6 +4,7 @@ using Core;
 using Core.Itens;
 using GameplayInterface;
 using HarmonyLib;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
@@ -51,7 +52,8 @@ internal static class WellHotkeyQol
         _attempt = attempt;
         try
         {
-            hover.Create(attempt.Card);
+            // IL2CPP needs an empty native Nullable<Vector2> for the mouse path.
+            hover.Create(attempt.Card, new Il2CppSystem.Nullable<Vector2>());
             // Despite its name, DeleteCard is the game's drag-release method:
             // it calls PlaceEvent, notifies Dragging(false), and removes the
             // temporary drag widget. The prefix below routes this drop only
@@ -97,7 +99,7 @@ internal static class WellHotkeyQol
             return null;
 
         var card = hits[0].gameObject.GetComponentInParent<HandCard>();
-        if (card == null || !card.isActiveAndEnabled || !card.IsInteractable() || card.m_IsVisualOnly)
+        if (card == null || !card.isActiveAndEnabled || !card.IsInteractable() || !card.m_GameplayInteractionsEnabled)
             return null;
 
         for (int i = 0; i < hand.Cards.Count; i++)

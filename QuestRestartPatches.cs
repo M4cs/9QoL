@@ -69,7 +69,7 @@ internal static class QuestRestartPatches
 
         try
         {
-            ChallengeManager.LoadChallenge(challenge, difficulty, true);
+            ChallengeManager.LoadChallenge(challenge, difficulty, instaLoad: true, sceneName: "YearShowcase");
             NineQoLPlugin.Logger.LogInfo(
                 $"[QuestRetry] Retrying '{challenge.name}' at {difficulty} via the challenge loader.");
             return false;

@@ -644,9 +644,9 @@ internal static class CardQolPatches
         return GlowStyle.Tint;
     }
 
-    /// <summary>Tint colour. "auto" samples the game's own blessing colour
-    /// (GameplayUI_PlacingView.BlessingPopupHeaderColor); anything else is a
-    /// hex colour (#RRGGBB or #RRGGBBAA). Alpha is the tint strength.</summary>
+    /// <summary>Tint colour. "auto" uses the fallback blue since the game
+    /// removed BlessingPopupHeaderColor. Hex colours can override the tint
+    /// (#RRGGBB or #RRGGBBAA). Alpha is the tint strength.</summary>
     private static Color GlowColor(bool hovered)
     {
         var key = NineQoLPlugin.UpgradeGlowColor.Value ?? string.Empty;
@@ -668,26 +668,7 @@ internal static class CardQolPatches
     {
         var trimmed = key.Trim();
         if (trimmed.Length == 0 || trimmed.Equals("auto", StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                var placing = GameplayUI.PlacingView;
-                if (placing != null)
-                {
-                    var c = placing.BlessingPopupHeaderColor;
-                    if (c.r + c.g + c.b > 0.05f)
-                    {
-                        c.a = FallbackBlue.a;
-                        return c;
-                    }
-                }
-            }
-            catch
-            {
-                // fall through to the fixed blue
-            }
             return FallbackBlue;
-        }
 
         string hex = trimmed.StartsWith("#") ? trimmed : "#" + trimmed;
         if (ColorUtility.TryParseHtmlString(hex, out var parsed))
@@ -719,16 +700,6 @@ internal static class CardQolPatches
             var sb = new StringBuilder();
             sb.AppendLine($"[UpgradeGlow] style={CurrentStyle()} colour={GlowColor(false)} on plot '{area.name}'");
             sb.AppendLine($"  _onHover={area._onHover} _onCannotHover={area._onCannotHover} _normalCol={area._normalCol}");
-            try
-            {
-                var placing = GameplayUI.PlacingView;
-                if (placing != null)
-                    sb.AppendLine($"  BlessingPopupHeaderColor={placing.BlessingPopupHeaderColor}");
-            }
-            catch
-            {
-                // optional info only
-            }
             DumpVisual("m_AlertIcon", area.m_AlertIcon, sb);
             DumpVisual("m_EffectShowcaseOutline", area.m_EffectShowcaseOutline, sb);
             DumpVisual("m_DestroyEffectOutline", area.m_DestroyEffectOutline, sb);
