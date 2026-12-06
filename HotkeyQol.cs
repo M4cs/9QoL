@@ -1,5 +1,6 @@
 using System;
 using Core;
+using Core.Kingdoms;
 using GameplayInterface;
 using TMPro;
 using UnityEngine;
@@ -10,15 +11,14 @@ using UnityEngine.UI;
 namespace NineQoL;
 
 /// <summary>
-/// Keyboard shortcuts for the placing phase, which the base game only offers
-/// as mouse clicks:
-///   - Start Battle      (default: Space) — presses the placing view's START button.
+/// Keyboard shortcuts for the placing phase:
+///   - Start Battle      (default: Space) — ends placement and starts the wave.
 ///   - King reroll       (default: F)     — presses the king-face reroll button.
 ///   - Discard hand card (default: X)     — sends the card under the mouse to the well.
 ///   - Event plot preview (default: V, hold) — shows the plots the upcoming
 ///     blessing/cataclysm will hit, exactly like hovering the calendar entry.
-/// The click hotkeys only fire while the placing view is up, the button is
-/// actually clickable, no card is being dragged, no menu/policy screen is open
+/// Action hotkeys require the placing view and any relevant button to be clickable.
+/// They also require that no card is being dragged, no menu/policy screen is open
 /// and no text field has focus. Keys are configurable (Unity InputSystem
 /// <see cref="Key"/> names, e.g. "Space", "Enter", "F", "F1"; "None" disables).
 /// Note: the game already binds R (quick restart), C (compendium), I (pit),
@@ -91,9 +91,8 @@ internal static class HotkeyQol
             }
 
             if (startPressed)
-                TryClick(placing.m_StartBattleBtn, "start battle");
-
-            if (rerollPressed && placing.IsKingRerollVisible)
+                TryStartBattle(placing);
+            else if (rerollPressed && placing.IsKingRerollVisible)
                 TryClick(placing.m_KingRerollBtn, "king reroll");
         }
         catch (Exception ex)
@@ -176,14 +175,35 @@ internal static class HotkeyQol
                || selected.GetComponent<InputField>() != null;
     }
 
-    private static void TryClick(Button button, string what)
+    private static void TryStartBattle(GameplayUI_PlacingView placing)
     {
-        if (button == null || !button.gameObject.activeInHierarchy || !button.interactable)
+        if (!GameplayUI.IsInPlacingView())
+            return;
+        var startBattleButton = placing.m_StartBattleBtn;
+        if (startBattleButton != null && startBattleButton.gameObject.activeInHierarchy)
         {
-            if (NineQoLPlugin.VerboseLogging.Value)
-                NineQoLPlugin.Logger.LogInfo($"[Hotkeys] {what}: button not clickable right now.");
+            TryClick(startBattleButton, "start battle");
             return;
         }
+
+        var wave = Wave.Data;
+        if (wave == null || wave.IsMultiplayer || wave.Running || wave.WaitingToBegin
+            || !wave.HasTurns() || Wave.Options == null || !Wave.Options.AutoWaves
+            || !Wave.AllowGoToNextWave || KingdomAreaManager.LevelingUpTerrains
+            || Wave._pendingPlacedCardResolution || GameplayUI_Tutorial.IsPlaying)
+            return;
+
+        // 1.0.5 hides the start button. Use the same transition that closes
+        // placement after the final card so the hand is hidden before combat.
+        Wave.BeginNextWaveFromPlacedCard();
+        if (NineQoLPlugin.VerboseLogging.Value)
+            NineQoLPlugin.Logger.LogInfo("[Hotkeys] start battle triggered by keyboard.");
+    }
+
+    private static void TryClick(Button button, string what)
+    {
+        if (button == null || !button.isActiveAndEnabled || !button.IsInteractable())
+            return;
         button.onClick.Invoke();
         if (NineQoLPlugin.VerboseLogging.Value)
             NineQoLPlugin.Logger.LogInfo($"[Hotkeys] {what} triggered by keyboard.");

@@ -1,7 +1,9 @@
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.Loader;
+using Challenges;
 using Core;
+using Core.Kingdoms;
 using GameplayInterface;
 using HarmonyLib;
 using NineQoL;
@@ -27,8 +29,15 @@ void Reset()
     GameplayUI.HandCards = new();
     GameplayUI.HoverCardView = new();
     GameplayUI_PauseMenu.PauseMenuOnScreen = false;
+    Core.Input.QuickRestart.IsDown = false;
     GameplayUI_PolicyView.IsVisible = false;
     Wave.Data = new();
+    Wave.Options = new();
+    Wave.AllowGoToNextWave = true;
+    Wave._pendingPlacedCardResolution = false;
+    Wave.StartCalls = 0;
+    KingdomAreaManager.LevelingUpTerrains = false;
+    GameplayUI_Tutorial.IsPlaying = false;
     ThePit.Instance = new();
     EventSystem.current = new();
     Keyboard.current = new();
@@ -96,7 +105,7 @@ AssertBlocked("unavailable well", () => ThePit.Instance.Allowed = false);
 AssertBlocked("undiscardable card", () => GameplayUI.HandCards.Cards[0].Card.CanBeThrownIntoThePit = false);
 AssertBlocked("hidden hand", () => GameplayUI.HandCards.ForceHidden = true);
 AssertBlocked("blocked hand canvas", () => GameplayUI.HandCards.m_CanvasGroup.blocksRaycasts = false);
-AssertBlocked("visual-only card", () => GameplayUI.HandCards.Cards[0].m_IsVisualOnly = true);
+AssertBlocked("card with gameplay interactions disabled", () => GameplayUI.HandCards.Cards[0].m_GameplayInteractionsEnabled = false);
 AssertBlocked("non-interactable card", () => GameplayUI.HandCards.Cards[0].Interactable = false);
 AssertBlocked("pointer outside cards", () => EventSystem.current.Hits.Clear());
 AssertBlocked("overlay above card", () => EventSystem.current.Hits.Insert(0, new RaycastResult { gameObject = new() }));
@@ -111,6 +120,73 @@ Run("duplicate battle binding triggers neither action", () =>
     HotkeyQol.Tick();
     Check(ThePit.Instance.Calls == 0 && GameplayUI.PlacingView.m_StartBattleBtn.onClick.Count == 0, "Binding conflict triggered an action");
 });
+
+void PressHotkey(Key key)
+{
+    Keyboard.current[Key.X].wasPressedThisFrame = false;
+    Keyboard.current[key].wasPressedThisFrame = true;
+    HotkeyQol.Tick();
+    Keyboard.current[key].wasPressedThisFrame = false;
+}
+
+Run("space starts a single wave when the game's start button is hidden", () =>
+{
+    Reset();
+    var button = GameplayUI.PlacingView.m_StartBattleBtn;
+    button.gameObject.activeInHierarchy = false;
+    PressHotkey(Key.Space);
+    PressHotkey(Key.Space);
+    Check(Wave.StartCalls == 1 && button.onClick.Count == 0, "Placement did not transition exactly once");
+    Check(NineQoLPlugin.Logger.Warnings.Count == 0, "Unexpected exception");
+});
+
+Run("space respects a visible start button and its disabled state", () =>
+{
+    Reset();
+    var button = GameplayUI.PlacingView.m_StartBattleBtn;
+    button.interactable = false;
+    PressHotkey(Key.Space);
+    Check(button.onClick.Count == 0 && Wave.StartCalls == 0, "Disabled button was bypassed");
+    button.interactable = true;
+    PressHotkey(Key.Space);
+    Check(button.onClick.Count == 1 && Wave.StartCalls == 0, "Visible button was bypassed");
+});
+
+void AssertEarlyBattleBlocked(string state, Action setup)
+{
+    Run($"space respects {state}", () =>
+    {
+        Reset();
+        GameplayUI.PlacingView.m_StartBattleBtn.gameObject.activeInHierarchy = false;
+        setup();
+        PressHotkey(Key.Space);
+        Check(Wave.StartCalls == 0, $"A battle started during {state}");
+        Check(NineQoLPlugin.Logger.Warnings.Count == 0, "Unexpected exception");
+    });
+}
+
+AssertEarlyBattleBlocked("an active battle", () => Wave.Data.Running = true);
+AssertEarlyBattleBlocked("a pending battle", () => Wave.Data.WaitingToBegin = true);
+AssertEarlyBattleBlocked("no placement turns", () => Wave.Data.Turns = 0);
+AssertEarlyBattleBlocked("a queued card effect", () => Wave._pendingPlacedCardResolution = true);
+AssertEarlyBattleBlocked("a plot level-up", () => KingdomAreaManager.LevelingUpTerrains = true);
+AssertEarlyBattleBlocked("the game's wave lock", () => Wave.AllowGoToNextWave = false);
+AssertEarlyBattleBlocked("multiplayer mode", () => Wave.Data.IsMultiplayer = true);
+AssertEarlyBattleBlocked("the tutorial", () => GameplayUI_Tutorial.IsPlaying = true);
+AssertEarlyBattleBlocked("non-placing screens", () => GameplayUI.Placing = false);
+
+Run("F uses only the visible king reroll control", () =>
+{
+    Reset();
+    var placing = GameplayUI.PlacingView;
+    placing.IsKingRerollVisible = false;
+    PressHotkey(Key.F);
+    Check(placing.m_KingRerollBtn.onClick.Count == 0, "Hidden reroll was used");
+    placing.IsKingRerollVisible = true;
+    PressHotkey(Key.F);
+    Check(placing.m_KingRerollBtn.onClick.Count == 1, "Visible reroll was not used");
+});
+
 Run("custom binding", () =>
 {
     Reset();
@@ -136,14 +212,14 @@ Run("partial native failure is not retried and normal drops resume", () =>
     HotkeyQol.Tick();
     Check(ThePit.Instance.Calls == 1 && GameplayUI.HandCards.Cards.Count == 24, "Partial removal retried");
     Check(!GameplayUI.HoverCardView.IsDragging && !ThePit.Instance.GoingToPlace, "Failed drop not cleaned up");
-    GameplayUI.HoverCardView.Create(GameplayUI.HandCards.Cards[0].Card);
+    GameplayUI.HoverCardView.Create(GameplayUI.HandCards.Cards[0].Card, new Il2CppSystem.Nullable<UnityEngine.Vector2>());
     GameplayUI.HoverCardView.DeleteCard();
     Check(GameplayUI.HoverCardView.VanillaDropCalls == 1, "Normal drag routing was not restored");
 });
 Run("normal mouse drops are untouched", () =>
 {
     Reset();
-    GameplayUI.HoverCardView.Create(GameplayUI.HandCards.Cards[0].Card);
+    GameplayUI.HoverCardView.Create(GameplayUI.HandCards.Cards[0].Card, new Il2CppSystem.Nullable<UnityEngine.Vector2>());
     GameplayUI.HoverCardView.DeleteCard();
     Check(GameplayUI.HoverCardView.VanillaDropCalls == 1 && ThePit.Instance.Calls == 0, "Normal drop was intercepted");
 });
@@ -152,6 +228,72 @@ Run("invalid numeric or non-button key uses fallback", () =>
     Check(HotkeyQol.ParseKey("9999", Key.X, "test") == Key.X, "Undefined enum accepted");
     Check(HotkeyQol.ParseKey("IMESelected", Key.X, "test") == Key.X, "Non-button enum accepted");
     Check(HotkeyQol.ParseKey("F24", Key.X, "test") == Key.F24, "Extended function key rejected");
+});
+
+var openQuestRestart = typeof(QuestRestartPatches).GetMethod("OpenQuestRestart_Postfix",
+    BindingFlags.NonPublic | BindingFlags.Static);
+var confirmQuestRestart = typeof(QuestRestartPatches).GetMethod("RetryActiveQuest_Prefix",
+    BindingFlags.NonPublic | BindingFlags.Static);
+(GameplayUI_PauseMenu Pause, GameplayUI_PauseMenu_Quit Quit) RestartMenu()
+{
+    var pause = new GameplayUI_PauseMenu();
+    var quit = new GameplayUI_PauseMenu_Quit
+    {
+        _quickRestartAreYouSurePanel = new() { controller = pause }
+    };
+    pause.m_QuitPanel.Component = quit;
+    return (pause, quit);
+}
+
+Run("quest shortcut opens confirmation before retrying through the native quest action", () =>
+{
+    Reset();
+    Wave.Data.ChallengeDifficulty = ChallengeDifficulty.Hard;
+    var (pause, quit) = RestartMenu();
+
+    openQuestRestart.Invoke(null, new[] { pause });
+    Check(!quit.ConfirmationOpened, "Restart opened before the native hold action completed");
+    Core.Input.QuickRestart.IsDown = true;
+    openQuestRestart.Invoke(null, new[] { pause });
+    Check(quit.ConfirmationOpened && quit.RetryCalls == 0, "Holding R must only open confirmation");
+
+    var confirmation = quit._quickRestartAreYouSurePanel;
+    Check(confirmQuestRestart.Invoke(null, new[] { confirmation }) is false, "Normal run restart was not suppressed");
+    Check(quit.RetryCalls == 1, "Confirmed quest restart did not use the native quest action");
+});
+Run("fallback leaves a restart handled by the game alone", () =>
+{
+    Reset();
+    Wave.Data.ChallengeDifficulty = ChallengeDifficulty.Hard;
+    Core.Input.QuickRestart.IsDown = true;
+    GameplayUI_PauseMenu.PauseMenuOnScreen = true;
+    var (pause, quit) = RestartMenu();
+    openQuestRestart.Invoke(null, new[] { pause });
+    Check(!quit.ConfirmationOpened, "An already open pause menu was replaced");
+});
+Run("daily quest confirmation uses the native quest action", () =>
+{
+    Reset();
+    Wave.Data.IsDailyChallenge = true;
+    var (_, quit) = RestartMenu();
+    Check(confirmQuestRestart.Invoke(null, new[] { quit._quickRestartAreYouSurePanel }) is false,
+        "Daily restart did not suppress the normal restart");
+    Check(quit.RetryCalls == 1, "Daily restart bypassed the native daily quest logic");
+});
+Run("normal and multiplayer runs retain the game's restart", () =>
+{
+    foreach (var multiplayer in new[] { false, true })
+    {
+        Reset();
+        Wave.Data.IsMultiplayer = multiplayer;
+        Wave.Data.ChallengeDifficulty = multiplayer ? ChallengeDifficulty.Hard : ChallengeDifficulty.NotAChallenge;
+        Core.Input.QuickRestart.IsDown = true;
+        var (pause, quit) = RestartMenu();
+        openQuestRestart.Invoke(null, new[] { pause });
+        Check(confirmQuestRestart.Invoke(null, new[] { quit._quickRestartAreYouSurePanel }) is true,
+            "The mod intercepted a restart outside a local quest");
+        Check(!quit.ConfirmationOpened && quit.RetryCalls == 0, "The mod ran its quest flow outside a local quest");
+    }
 });
 
 // Inspect the actual built DLL and resolve its patch attributes against the

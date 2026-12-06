@@ -5,79 +5,62 @@ using HarmonyLib;
 
 namespace NineQoL;
 
-/// <summary>Makes the game's existing quick-restart confirmation retry the
-/// active quest instead of the normal-run restart, which leaves a quest in a
-/// broken state.
-///
-/// The active-quest test reads the *live run* (<see cref="Wave.Data"/>), never
-/// the persisted "last played challenge" save flag: that flag stays set after
-/// a quest ends, so using it hijacks R in ordinary single-player runs and
-/// reloads a challenge on top of a running game.
-///
-/// Normal runs are untouched: no key is intercepted, and the game's own
-/// restart path runs unmodified.</summary>
 [HarmonyPatch]
 internal static class QuestRestartPatches
 {
-    /// <summary>True only while a challenge run is actually in progress.</summary>
-    internal static bool TryGetActiveQuest(out ChallengeSO challenge, out ChallengeDifficulty difficulty)
+    [HarmonyPatch(typeof(GameplayUI_PauseMenu), nameof(GameplayUI_PauseMenu.Update))]
+    [HarmonyPostfix]
+    private static void OpenQuestRestart_Postfix(GameplayUI_PauseMenu __instance)
     {
-        challenge = null;
-        difficulty = ChallengeDifficulty.NotAChallenge;
+        if (Input.QuickRestart?.IsDown != true || GameplayUI_PauseMenu.PauseMenuOnScreen
+            || !IsLocalQuest(Wave.Data) || !__instance.CanOpenPauseMenu())
+            return;
 
-        try
-        {
-            var data = Wave.Data;
-            if (data == null)
-                return false;
+        var quit = GetQuitMenu(__instance);
+        if (quit == null || quit._quickRestartAreYouSurePanel == null)
+            return;
 
-            difficulty = data.ChallengeDifficulty;
-            if (difficulty == ChallengeDifficulty.NotAChallenge)
-                return false;
-
-            string nameTerm = data.ChallengeNameTerm;
-            if (string.IsNullOrEmpty(nameTerm))
-                return false;
-
-            var pool = Game.Challenges;
-            if (pool == null)
-                return false;
-
-            return pool.TryGetChallengeByNameTerm(nameTerm, out challenge) && challenge != null;
-        }
-        catch (Exception ex)
-        {
-            NineQoLPlugin.Logger.LogWarning($"[QuestRetry] Active-quest check failed: {ex}");
-            challenge = null;
-            difficulty = ChallengeDifficulty.NotAChallenge;
-            return false;
-        }
+        // Keep the game's hold binding and confirmation. The normal shortcut
+        // can skip this dialog in a quest, even when the pause menu is available.
+        __instance.Show();
+        __instance.ShowQuitPanelAndSelectQuickRestart();
+        quit.QuickRestartBtn_Click();
+        NineQoLPlugin.Logger.LogInfo("[QuestRetry] Opened the quest restart confirmation.");
     }
 
-    /// <summary>Confirming the quick-restart prompt during a quest reloads the
-    /// challenge through its own loader. Outside a quest the game's handler
-    /// runs untouched.</summary>
     [HarmonyPatch(typeof(GameplayUI_PauseMenu_QuickRestart_AreYouSure),
         nameof(GameplayUI_PauseMenu_QuickRestart_AreYouSure.YesBtn_Click))]
     [HarmonyPrefix]
-    private static bool RetryActiveQuest_Prefix()
+    private static bool RetryActiveQuest_Prefix(GameplayUI_PauseMenu_QuickRestart_AreYouSure __instance)
     {
-        ChallengeSO challenge;
-        ChallengeDifficulty difficulty;
-        if (!TryGetActiveQuest(out challenge, out difficulty))
+        var wave = Wave.Data;
+        if (!IsLocalQuest(wave))
+            return true;
+
+        var quit = GetQuitMenu(__instance.controller);
+        if (quit == null)
             return true;
 
         try
         {
-            ChallengeManager.LoadChallenge(challenge, difficulty, true);
+            // Use the native Restart Quest action for its fade, state cleanup,
+            // and handling of daily quests.
+            quit.RetryChallengBtn_Click();
             NineQoLPlugin.Logger.LogInfo(
-                $"[QuestRetry] Retrying '{challenge.name}' at {difficulty} via the challenge loader.");
-            return false;
+                $"[QuestRetry] Restarting '{wave.ChallengeNameTerm}' at {wave.ChallengeDifficulty} via Restart Quest.");
         }
         catch (Exception ex)
         {
-            NineQoLPlugin.Logger.LogWarning($"[QuestRetry] Quest reload failed; using the normal restart: {ex}");
-            return true;
+            NineQoLPlugin.Logger.LogWarning($"[QuestRetry] Quest restart failed: {ex}");
         }
+
+        return false;
     }
+
+    private static bool IsLocalQuest(GameplayData wave)
+        => wave != null && !wave.IsMultiplayer
+           && (wave.IsDailyChallenge || wave.ChallengeDifficulty != ChallengeDifficulty.NotAChallenge);
+
+    private static GameplayUI_PauseMenu_Quit GetQuitMenu(GameplayUI_PauseMenu pause)
+        => pause == null || pause.m_QuitPanel == null ? null : pause.m_QuitPanel.GetComponent<GameplayUI_PauseMenu_Quit>();
 }

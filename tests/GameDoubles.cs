@@ -14,6 +14,7 @@ namespace UnityEngine
         public T GetComponent<T>() where T : class => Component as T;
         public T GetComponentInParent<T>() where T : class => Component as T;
     }
+    public struct Vector2 { }
     public class CanvasGroup { public bool interactable = true, blocksRaycasts = true; }
     public static class Time { public static float unscaledTime = 1000; }
 }
@@ -23,6 +24,7 @@ namespace UnityEngine.UI
     public class Button : UnityEngine.Component
     {
         public bool interactable = true;
+        public bool IsInteractable() => interactable;
         public ClickEvent onClick = new();
     }
     public class ClickEvent { public int Count; public void Invoke() => Count++; }
@@ -63,6 +65,7 @@ namespace UnityEngine.EventSystems
             => hits.AddRange(Hits);
     }
 }
+namespace Il2CppSystem { public class Nullable<T> where T : struct { } }
 namespace Il2CppSystem.Collections.Generic { public class List<T> : System.Collections.Generic.List<T> { } }
 namespace Core.Itens
 {
@@ -78,13 +81,34 @@ namespace Cards
     {
         public IntPtr Pointer;
         public Core.Itens.CardSo Card;
-        public bool m_IsVisualOnly, Interactable = true;
+        public bool m_GameplayInteractionsEnabled = true, Interactable = true;
         public bool IsInteractable() => Interactable;
     }
 }
 namespace Core
 {
-    public static class GameplayUI_PauseMenu { public static bool PauseMenuOnScreen; }
+    public class GameplayUI_PauseMenu
+    {
+        public static bool PauseMenuOnScreen;
+        public UnityEngine.GameObject m_QuitPanel = new();
+        public void Update() { }
+        public bool CanOpenPauseMenu() => true;
+        public void Show() => PauseMenuOnScreen = true;
+        public void ShowQuitPanelAndSelectQuickRestart() { }
+    }
+    public class GameplayUI_PauseMenu_Quit
+    {
+        public GameplayUI_PauseMenu_QuickRestart_AreYouSure _quickRestartAreYouSurePanel;
+        public bool ConfirmationOpened;
+        public int RetryCalls;
+        public void QuickRestartBtn_Click() => ConfirmationOpened = true;
+        public void RetryChallengBtn_Click() => RetryCalls++;
+    }
+    public static class Input
+    {
+        public class InputButton { public bool IsDown; }
+        public static InputButton QuickRestart = new();
+    }
     public class GameplayUI_PlacingView : UnityEngine.Component
     {
         public UnityEngine.UI.Button m_StartBattleBtn = new(), m_KingRerollBtn = new();
@@ -92,8 +116,35 @@ namespace Core
         public void ShowCataclysmTerrains() { }
         public void HideCataclysmTerrains() { }
     }
-    public class GameplayData { public int Turns = 30; public bool HasTurns() => Turns > 0; }
-    public static class Wave { public static GameplayData Data = new(); }
+    public class GameplayData
+    {
+        public int Turns = 30;
+        public Challenges.ChallengeDifficulty ChallengeDifficulty;
+        public string ChallengeNameTerm;
+        public bool IsMultiplayer, IsDailyChallenge, Running, WaitingToBegin;
+        public bool HasTurns() => Turns > 0;
+    }
+    public class GameplayUI_PauseMenu_QuickRestart_AreYouSure
+    {
+        public GameplayUI_PauseMenu controller;
+        public void YesBtn_Click() { }
+    }
+    public class WaveOptions
+    {
+        public bool AutoWaves = true;
+    }
+    public static class Wave
+    {
+        public static GameplayData Data = new();
+        public static WaveOptions Options = new();
+        public static bool AllowGoToNextWave = true, _pendingPlacedCardResolution;
+        public static int StartCalls;
+        public static void BeginNextWaveFromPlacedCard()
+        {
+            StartCalls++;
+            Data.WaitingToBegin = true;
+        }
+    }
     public class ThePit : UnityEngine.Component
     {
         public static ThePit Instance = new();
@@ -114,8 +165,17 @@ namespace Core
         }
     }
 }
+namespace Core.Kingdoms
+{
+    public static class KingdomAreaManager { public static bool LevelingUpTerrains; }
+}
+namespace Challenges
+{
+    public enum ChallengeDifficulty { NotAChallenge, Hard }
+}
 namespace GameplayInterface
 {
+    public static class GameplayUI_Tutorial { public static bool IsPlaying; }
     public static class GameplayUI_PolicyView { public static bool IsVisible; }
     public class GameplayUI_HandCards : UnityEngine.Component
     {
@@ -131,8 +191,9 @@ namespace GameplayInterface
         public Core.Itens.CardSo SelectedCard;
         public int Creates, VanillaDropCalls, Releases;
         public Action AfterCreate;
-        public void Create(Core.Itens.CardSo card)
+        public void Create(Core.Itens.CardSo card, Il2CppSystem.Nullable<UnityEngine.Vector2> gamepadCursorPosition)
         {
+            ArgumentNullException.ThrowIfNull(gamepadCursorPosition);
             Creates++;
             DeleteCard(); // The native Create also releases any previous drag.
             SelectedCard = card;

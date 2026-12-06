@@ -13,7 +13,7 @@ public class NineQoLPlugin : BasePlugin
 {
     public const string PluginGuid = "dev.oglabs.9kings.qol";
     public const string PluginName = "9 Qualities of Life";
-    public const string PluginVersion = "1.0.2";
+    public const string PluginVersion = "1.0.3";
 
     internal static ManualLogSource Logger;
 
@@ -100,7 +100,7 @@ public class NineQoLPlugin : BasePlugin
         HotkeysEnabled = Config.Bind("Hotkeys", "Enabled", true,
             "Keyboard shortcuts during the placing phase: start battle, reroll the king offer, preview event plots and discard a hovered hand card into the well.");
         StartBattleKey = Config.Bind("Hotkeys", "StartBattleKey", "Space",
-            "Key that presses the START BATTLE button (Unity InputSystem key name, e.g. Space, Enter, F1). 'None' disables.");
+            "Key that ends placement early and starts the battle (Unity InputSystem key name, e.g. Space, Enter, F1). 'None' disables.");
         KingRerollKey = Config.Bind("Hotkeys", "KingRerollKey", "F",
             "Key that presses the king reroll button when it is available. 'None' disables. " +
             "(R is taken by the game's own Quick Restart.)");

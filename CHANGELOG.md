@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Restored the discard shortcut (X) on 9 Kings 1.0.5. It uses the updated drag API and only accepts interactive cards from the player's hand.
+- Restored quick restart in active quests on 9 Kings 1.0.5. Holding R for three seconds opens the confirmation and uses the game’s Restart Quest action after confirmation.
+- Restored the start battle shortcut (Space) on 9 Kings 1.0.5. It ends placement early and starts the wave in single-player runs after the castle is placed.
+
 ## 1.0.2
 
 - Added a configurable well shortcut: hover a card in your hand and press X to discard it, once per press, using the game's normal bonuses, restrictions and turn cost. Set `Hotkeys.DiscardCardKey` to `None` to disable it.
