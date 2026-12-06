@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- Restored the discard shortcut (X) on 9 Kings 1.0.5. It uses the updated drag API and only accepts interactive cards from the player's hand.
+- Restored quick restart (R) in active quests on 9 Kings 1.0.5. Confirming the prompt retries the same quest at the same difficulty.
+
 ## 1.0.2
 
 - Added a configurable well shortcut: hover a card in your hand and press X to discard it, once per press, using the game's normal bonuses, restrictions and turn cost. Set `Hotkeys.DiscardCardKey` to `None` to disable it.
