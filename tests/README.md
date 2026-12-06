@@ -16,6 +16,8 @@ The same harness reads the built mod's actual Harmony attributes and resolves ev
 ## In-game verification
 
 - Launch with BepInEx and confirm `9 Qualities of Life 1.0.3 loaded` appears without a Harmony exception. Check card level labels and animation speed on hand, loot and shop cards.
+- In a single-player run, press Space before placing the castle and check that the game waits for placement. Place the castle and press Space while you still have placements left. The battle starts, and the end-of-battle flow continues normally.
+- Move the pointer to the lower-right corner during placement in a regular run. With enough gold for the visible reroll, press F and check that the king changes and the listed cost is deducted. Press F while choosing loot and check that it leaves the offer unchanged.
 - With a discard-bonus strategy and several duplicate cards in hand, hover a card and press X. Check exactly one card disappears, the same bonuses/currency/turn cost apply as a manual well drop, and the remaining hand still works.
 - Repeat with 20+ cards; hold X and verify it does not repeatedly discard. Move the pointer and press again to target a different card.
 - Try a protected card, an unavailable well and a run with no turns left. No card should be removed. Check a last-turn discard transitions normally.

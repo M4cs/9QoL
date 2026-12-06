@@ -72,8 +72,8 @@ Requires 9 Kings on Steam (Unity 6000.3, IL2CPP) and BepInEx 6.0.0-be.755 or new
 
 | Key | Action | When |
 |---|---|---|
-| `Space` | Start battle | Placing phase |
-| `F` | Reroll the king's offer | Placing phase, when the reroll button is shown |
+| `Space` | End placement early and start battle | Single-player placing phase, after placing the castle. Any unused placements for the year are skipped. |
+| `F` | Reroll the opposing king | Placing phase, when the reroll button is shown. Move the pointer to the lower-right corner to reveal it when available. |
 | `V` (hold) | Mark the plots the next blessing / cataclysm will hit | Placing phase |
 | `X` | Discard the hand card under the mouse into the well | Placing phase, when the well accepts the card |
 | `3x` button | Cycle 3x → 4x → 10x | During battle |
