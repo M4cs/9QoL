@@ -14,6 +14,7 @@ namespace UnityEngine
         public T GetComponent<T>() where T : class => Component as T;
         public T GetComponentInParent<T>() where T : class => Component as T;
     }
+    public struct Vector2 { }
     public class CanvasGroup { public bool interactable = true, blocksRaycasts = true; }
     public static class Time { public static float unscaledTime = 1000; }
 }
@@ -63,6 +64,7 @@ namespace UnityEngine.EventSystems
             => hits.AddRange(Hits);
     }
 }
+namespace Il2CppSystem { public class Nullable<T> where T : struct { } }
 namespace Il2CppSystem.Collections.Generic { public class List<T> : System.Collections.Generic.List<T> { } }
 namespace Core.Itens
 {
@@ -78,7 +80,7 @@ namespace Cards
     {
         public IntPtr Pointer;
         public Core.Itens.CardSo Card;
-        public bool m_IsVisualOnly, Interactable = true;
+        public bool m_GameplayInteractionsEnabled = true, Interactable = true;
         public bool IsInteractable() => Interactable;
     }
 }
@@ -92,7 +94,15 @@ namespace Core
         public void ShowCataclysmTerrains() { }
         public void HideCataclysmTerrains() { }
     }
-    public class GameplayData { public int Turns = 30; public bool HasTurns() => Turns > 0; }
+    public class GameplayData
+    {
+        public int Turns = 30;
+        public Challenges.ChallengeDifficulty ChallengeDifficulty;
+        public string ChallengeNameTerm;
+        public bool HasTurns() => Turns > 0;
+    }
+    public static class Game { public static Challenges.ChallengePoolSO Challenges; }
+    public class GameplayUI_PauseMenu_QuickRestart_AreYouSure { public void YesBtn_Click() { } }
     public static class Wave { public static GameplayData Data = new(); }
     public class ThePit : UnityEngine.Component
     {
@@ -114,6 +124,23 @@ namespace Core
         }
     }
 }
+namespace Challenges
+{
+    public enum ChallengeDifficulty { NotAChallenge, Hard }
+    public class ChallengeSO { public string name; }
+    public class ChallengePoolSO
+    {
+        public Dictionary<string, ChallengeSO> Quests = new();
+        public bool TryGetChallengeByNameTerm(string nameTerm, out ChallengeSO challenge)
+            => Quests.TryGetValue(nameTerm, out challenge);
+    }
+    public static class ChallengeManager
+    {
+        public static (ChallengeSO Challenge, ChallengeDifficulty Difficulty, bool Instant, string Scene)? LastLoad;
+        public static void LoadChallenge(ChallengeSO challenge, ChallengeDifficulty difficulty, bool instaLoad, string sceneName)
+            => LastLoad = (challenge, difficulty, instaLoad, sceneName);
+    }
+}
 namespace GameplayInterface
 {
     public static class GameplayUI_PolicyView { public static bool IsVisible; }
@@ -131,8 +158,9 @@ namespace GameplayInterface
         public Core.Itens.CardSo SelectedCard;
         public int Creates, VanillaDropCalls, Releases;
         public Action AfterCreate;
-        public void Create(Core.Itens.CardSo card)
+        public void Create(Core.Itens.CardSo card, Il2CppSystem.Nullable<UnityEngine.Vector2> gamepadCursorPosition)
         {
+            ArgumentNullException.ThrowIfNull(gamepadCursorPosition);
             Creates++;
             DeleteCard(); // The native Create also releases any previous drag.
             SelectedCard = card;

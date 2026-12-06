@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="..\HotkeyQol.cs" Link="HotkeyQol.cs" />
     <Compile Include="..\WellHotkeyQol.cs" Link="WellHotkeyQol.cs" />
+    <Compile Include="..\QuestRestartPatches.cs" Link="QuestRestartPatches.cs" />
     <Reference Include="0Harmony" HintPath="$(GamePath)\BepInEx\core\0Harmony.dll" />
   </ItemGroup>
 </Project>

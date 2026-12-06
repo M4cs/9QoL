@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.Loader;
+using Challenges;
 using Core;
 using GameplayInterface;
 using HarmonyLib;
@@ -96,7 +97,7 @@ AssertBlocked("unavailable well", () => ThePit.Instance.Allowed = false);
 AssertBlocked("undiscardable card", () => GameplayUI.HandCards.Cards[0].Card.CanBeThrownIntoThePit = false);
 AssertBlocked("hidden hand", () => GameplayUI.HandCards.ForceHidden = true);
 AssertBlocked("blocked hand canvas", () => GameplayUI.HandCards.m_CanvasGroup.blocksRaycasts = false);
-AssertBlocked("visual-only card", () => GameplayUI.HandCards.Cards[0].m_IsVisualOnly = true);
+AssertBlocked("card with gameplay interactions disabled", () => GameplayUI.HandCards.Cards[0].m_GameplayInteractionsEnabled = false);
 AssertBlocked("non-interactable card", () => GameplayUI.HandCards.Cards[0].Interactable = false);
 AssertBlocked("pointer outside cards", () => EventSystem.current.Hits.Clear());
 AssertBlocked("overlay above card", () => EventSystem.current.Hits.Insert(0, new RaycastResult { gameObject = new() }));
@@ -136,14 +137,14 @@ Run("partial native failure is not retried and normal drops resume", () =>
     HotkeyQol.Tick();
     Check(ThePit.Instance.Calls == 1 && GameplayUI.HandCards.Cards.Count == 24, "Partial removal retried");
     Check(!GameplayUI.HoverCardView.IsDragging && !ThePit.Instance.GoingToPlace, "Failed drop not cleaned up");
-    GameplayUI.HoverCardView.Create(GameplayUI.HandCards.Cards[0].Card);
+    GameplayUI.HoverCardView.Create(GameplayUI.HandCards.Cards[0].Card, new Il2CppSystem.Nullable<UnityEngine.Vector2>());
     GameplayUI.HoverCardView.DeleteCard();
     Check(GameplayUI.HoverCardView.VanillaDropCalls == 1, "Normal drag routing was not restored");
 });
 Run("normal mouse drops are untouched", () =>
 {
     Reset();
-    GameplayUI.HoverCardView.Create(GameplayUI.HandCards.Cards[0].Card);
+    GameplayUI.HoverCardView.Create(GameplayUI.HandCards.Cards[0].Card, new Il2CppSystem.Nullable<UnityEngine.Vector2>());
     GameplayUI.HoverCardView.DeleteCard();
     Check(GameplayUI.HoverCardView.VanillaDropCalls == 1 && ThePit.Instance.Calls == 0, "Normal drop was intercepted");
 });
@@ -152,6 +153,30 @@ Run("invalid numeric or non-button key uses fallback", () =>
     Check(HotkeyQol.ParseKey("9999", Key.X, "test") == Key.X, "Undefined enum accepted");
     Check(HotkeyQol.ParseKey("IMESelected", Key.X, "test") == Key.X, "Non-button enum accepted");
     Check(HotkeyQol.ParseKey("F24", Key.X, "test") == Key.F24, "Extended function key rejected");
+});
+
+var retryPrefix = typeof(QuestRestartPatches).GetMethod("RetryActiveQuest_Prefix",
+    BindingFlags.NonPublic | BindingFlags.Static);
+Run("quest restart reloads the same quest and difficulty through the default quest scene", () =>
+{
+    Reset();
+    var quest = new ChallengeSO { name = "Test quest" };
+    Game.Challenges = new ChallengePoolSO();
+    Game.Challenges.Quests.Add("test-quest", quest);
+    Wave.Data.ChallengeNameTerm = "test-quest";
+    Wave.Data.ChallengeDifficulty = ChallengeDifficulty.Hard;
+    ChallengeManager.LastLoad = null;
+
+    Check(retryPrefix.Invoke(null, null) is false, "Quest restart must suppress the normal restart");
+    Check(ChallengeManager.LastLoad == (quest, ChallengeDifficulty.Hard, true, "YearShowcase"),
+        "Quest restart must pass the current quest and difficulty to the native loader");
+});
+Run("normal runs still use the game's restart", () =>
+{
+    Reset();
+    ChallengeManager.LastLoad = null;
+    Check(retryPrefix.Invoke(null, null) is true, "Normal restart was intercepted");
+    Check(ChallengeManager.LastLoad == null, "Normal restart reached the quest loader");
 });
 
 // Inspect the actual built DLL and resolve its patch attributes against the
