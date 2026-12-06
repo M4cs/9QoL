@@ -3,7 +3,7 @@
 ## 1.0.3
 
 - Restored the discard shortcut (X) on 9 Kings 1.0.5. It uses the updated drag API and only accepts interactive cards from the player's hand.
-- Restored quick restart (R) in active quests on 9 Kings 1.0.5. Confirming the prompt retries the same quest at the same difficulty.
+- Restored quick restart in active quests on 9 Kings 1.0.5. Holding R for three seconds opens the confirmation and uses the game’s Restart Quest action after confirmation.
 
 ## 1.0.2
 

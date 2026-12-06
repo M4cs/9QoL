@@ -9,9 +9,9 @@ dotnet run --project tests/NineQoL.SmokeTests.csproj -c Release -- "../.." "dist
 
 For another game installation, set `NINEKINGS_PATH` (or pass `-p:GamePath=...`) and replace the first program argument with that game directory. The test harness uses the installed Harmony DLL; no test-framework packages are needed.
 
-The checks compile the hotkey and quest restart sources against narrow game/UI doubles. They exercise pointer targeting, 20 successive discards, once-per-press behavior, key changes/conflicts, blocked states, native-error cleanup and restoration of normal mouse drops. They also verify that quick restart routes an active quest to its loader at the same difficulty and leaves normal runs on the game's restart path. The doubles verify routing and call counts, not Unity behavior or the game's bonus calculations.
+The checks compile the hotkey and quest restart sources against narrow game/UI doubles. They exercise pointer targeting, 20 successive discards, once-per-press behavior, key changes/conflicts, blocked states, native-error cleanup and restoration of normal mouse drops. They also verify that a completed R hold opens confirmation for local quests, that confirming uses the native Restart Quest action, and that normal and multiplayer runs stay on the game's restart path. The doubles verify routing and call counts, not Unity behavior or the game's bonus calculations.
 
-The same harness reads the built mod's actual Harmony attributes and resolves all 24 patch targets against the installed interop assemblies. A synthetic target with two `SetupAsVisualOnly` overloads reproduces the old name-only exception and verifies that both fixed patches select the `CardSo` overload. It does not install native detours outside the running game.
+The same harness reads the built mod's actual Harmony attributes and resolves every patch attribute against the installed interop assemblies. A synthetic target with two `SetupAsVisualOnly` overloads reproduces the old name-only exception and verifies that both fixed patches select the `CardSo` overload. It does not install native detours outside the running game.
 
 ## In-game verification
 
@@ -23,6 +23,6 @@ The same harness reads the built mod's actual Harmony attributes and resolves al
 - Rebind `DiscardCardKey`, set it to `None`, toggle Hotkeys off, and restart to check persistence.
 - Manually drag cards onto a plot and into the well afterward. Both should work normally, without hotkey warnings or null-reference errors.
 
-- In an active quest, press R and confirm. The same quest starts again at the same difficulty. In an ordinary run, R still uses the game's normal restart.
+- In an active quest, place a card and hold R for three seconds. Choose No and confirm the board is unchanged. Hold R again and choose Yes. The same quest starts at the same difficulty with its original board. In an ordinary run, holding R still uses the game's normal restart.
 
 Native well flow was inspected in the local game binary: `HoverCardView.DeleteCard` calls `PlaceEvent` before ending the drag, and `ThePit.PlaceEvent` handles card removal, recycler/policy effects, turn use, tutorial progress and audiovisual feedback. The shortcut temporarily routes that release only to the well and always clears its routing state afterward.

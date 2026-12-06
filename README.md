@@ -30,7 +30,7 @@
 | 🔵 | **Upgrade plot glow** | Pick up a card and every plot it would *level up* lights up with the game's own plot marker. No more hovering plot by plot. |
 | 🏷️ | **Plot level labels** | Every occupied plot shows `Lv 2/4` on the map at all times. Gold when maxed. |
 | ⌨️ | **Hotkeys** | **Space** starts the battle. **F** rerolls the king. Hold **V** to preview event plots. Hover a hand card and press **X** to send it to the well. |
-| 🔁 | **Quest-aware restart** | The game's **R** quick restart retries the active quest through the quest loader while preserving normal-run restart behavior. |
+| 🔁 | **Quest-aware restart** | Hold **R** for three seconds and confirm to restart the active quest at the same difficulty. Normal runs keep the game's quick restart. |
 | 📈 | **Predictive level labels** | Drag a matching card or wildcard to highlight upgrade targets and preview effective/stored levels, including regression offsets. |
 | 🚀 | **Faster animations** | Card reveals, fades, popups and level-up chains run at 2x between battles, UI animators run at 1.5x, and the pause between end-of-wave events is halved. Combat speed is untouched. |
 | 🖥️ | **FPS limit** | Cap the frame rate from inside a run, not just the main menu. |
