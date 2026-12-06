@@ -86,7 +86,28 @@ namespace Cards
 }
 namespace Core
 {
-    public static class GameplayUI_PauseMenu { public static bool PauseMenuOnScreen; }
+    public class GameplayUI_PauseMenu
+    {
+        public static bool PauseMenuOnScreen;
+        public UnityEngine.GameObject m_QuitPanel = new();
+        public void Update() { }
+        public bool CanOpenPauseMenu() => true;
+        public void Show() => PauseMenuOnScreen = true;
+        public void ShowQuitPanelAndSelectQuickRestart() { }
+    }
+    public class GameplayUI_PauseMenu_Quit
+    {
+        public GameplayUI_PauseMenu_QuickRestart_AreYouSure _quickRestartAreYouSurePanel;
+        public bool ConfirmationOpened;
+        public int RetryCalls;
+        public void QuickRestartBtn_Click() => ConfirmationOpened = true;
+        public void RetryChallengBtn_Click() => RetryCalls++;
+    }
+    public static class Input
+    {
+        public class InputButton { public bool IsDown; }
+        public static InputButton QuickRestart = new();
+    }
     public class GameplayUI_PlacingView : UnityEngine.Component
     {
         public UnityEngine.UI.Button m_StartBattleBtn = new(), m_KingRerollBtn = new();
@@ -99,10 +120,14 @@ namespace Core
         public int Turns = 30;
         public Challenges.ChallengeDifficulty ChallengeDifficulty;
         public string ChallengeNameTerm;
+        public bool IsMultiplayer, IsDailyChallenge;
         public bool HasTurns() => Turns > 0;
     }
-    public static class Game { public static Challenges.ChallengePoolSO Challenges; }
-    public class GameplayUI_PauseMenu_QuickRestart_AreYouSure { public void YesBtn_Click() { } }
+    public class GameplayUI_PauseMenu_QuickRestart_AreYouSure
+    {
+        public GameplayUI_PauseMenu controller;
+        public void YesBtn_Click() { }
+    }
     public static class Wave { public static GameplayData Data = new(); }
     public class ThePit : UnityEngine.Component
     {
@@ -127,19 +152,6 @@ namespace Core
 namespace Challenges
 {
     public enum ChallengeDifficulty { NotAChallenge, Hard }
-    public class ChallengeSO { public string name; }
-    public class ChallengePoolSO
-    {
-        public Dictionary<string, ChallengeSO> Quests = new();
-        public bool TryGetChallengeByNameTerm(string nameTerm, out ChallengeSO challenge)
-            => Quests.TryGetValue(nameTerm, out challenge);
-    }
-    public static class ChallengeManager
-    {
-        public static (ChallengeSO Challenge, ChallengeDifficulty Difficulty, bool Instant, string Scene)? LastLoad;
-        public static void LoadChallenge(ChallengeSO challenge, ChallengeDifficulty difficulty, bool instaLoad, string sceneName)
-            => LastLoad = (challenge, difficulty, instaLoad, sceneName);
-    }
 }
 namespace GameplayInterface
 {

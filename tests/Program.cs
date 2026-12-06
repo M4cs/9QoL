@@ -28,6 +28,7 @@ void Reset()
     GameplayUI.HandCards = new();
     GameplayUI.HoverCardView = new();
     GameplayUI_PauseMenu.PauseMenuOnScreen = false;
+    Core.Input.QuickRestart.IsDown = false;
     GameplayUI_PolicyView.IsVisible = false;
     Wave.Data = new();
     ThePit.Instance = new();
@@ -155,28 +156,70 @@ Run("invalid numeric or non-button key uses fallback", () =>
     Check(HotkeyQol.ParseKey("F24", Key.X, "test") == Key.F24, "Extended function key rejected");
 });
 
-var retryPrefix = typeof(QuestRestartPatches).GetMethod("RetryActiveQuest_Prefix",
+var openQuestRestart = typeof(QuestRestartPatches).GetMethod("OpenQuestRestart_Postfix",
     BindingFlags.NonPublic | BindingFlags.Static);
-Run("quest restart reloads the same quest and difficulty through the default quest scene", () =>
+var confirmQuestRestart = typeof(QuestRestartPatches).GetMethod("RetryActiveQuest_Prefix",
+    BindingFlags.NonPublic | BindingFlags.Static);
+(GameplayUI_PauseMenu Pause, GameplayUI_PauseMenu_Quit Quit) RestartMenu()
 {
-    Reset();
-    var quest = new ChallengeSO { name = "Test quest" };
-    Game.Challenges = new ChallengePoolSO();
-    Game.Challenges.Quests.Add("test-quest", quest);
-    Wave.Data.ChallengeNameTerm = "test-quest";
-    Wave.Data.ChallengeDifficulty = ChallengeDifficulty.Hard;
-    ChallengeManager.LastLoad = null;
+    var pause = new GameplayUI_PauseMenu();
+    var quit = new GameplayUI_PauseMenu_Quit
+    {
+        _quickRestartAreYouSurePanel = new() { controller = pause }
+    };
+    pause.m_QuitPanel.Component = quit;
+    return (pause, quit);
+}
 
-    Check(retryPrefix.Invoke(null, null) is false, "Quest restart must suppress the normal restart");
-    Check(ChallengeManager.LastLoad == (quest, ChallengeDifficulty.Hard, true, "YearShowcase"),
-        "Quest restart must pass the current quest and difficulty to the native loader");
-});
-Run("normal runs still use the game's restart", () =>
+Run("quest shortcut opens confirmation before retrying through the native quest action", () =>
 {
     Reset();
-    ChallengeManager.LastLoad = null;
-    Check(retryPrefix.Invoke(null, null) is true, "Normal restart was intercepted");
-    Check(ChallengeManager.LastLoad == null, "Normal restart reached the quest loader");
+    Wave.Data.ChallengeDifficulty = ChallengeDifficulty.Hard;
+    var (pause, quit) = RestartMenu();
+
+    openQuestRestart.Invoke(null, new[] { pause });
+    Check(!quit.ConfirmationOpened, "Restart opened before the native hold action completed");
+    Core.Input.QuickRestart.IsDown = true;
+    openQuestRestart.Invoke(null, new[] { pause });
+    Check(quit.ConfirmationOpened && quit.RetryCalls == 0, "Holding R must only open confirmation");
+
+    var confirmation = quit._quickRestartAreYouSurePanel;
+    Check(confirmQuestRestart.Invoke(null, new[] { confirmation }) is false, "Normal run restart was not suppressed");
+    Check(quit.RetryCalls == 1, "Confirmed quest restart did not use the native quest action");
+});
+Run("fallback leaves a restart handled by the game alone", () =>
+{
+    Reset();
+    Wave.Data.ChallengeDifficulty = ChallengeDifficulty.Hard;
+    Core.Input.QuickRestart.IsDown = true;
+    GameplayUI_PauseMenu.PauseMenuOnScreen = true;
+    var (pause, quit) = RestartMenu();
+    openQuestRestart.Invoke(null, new[] { pause });
+    Check(!quit.ConfirmationOpened, "An already open pause menu was replaced");
+});
+Run("daily quest confirmation uses the native quest action", () =>
+{
+    Reset();
+    Wave.Data.IsDailyChallenge = true;
+    var (_, quit) = RestartMenu();
+    Check(confirmQuestRestart.Invoke(null, new[] { quit._quickRestartAreYouSurePanel }) is false,
+        "Daily restart did not suppress the normal restart");
+    Check(quit.RetryCalls == 1, "Daily restart bypassed the native daily quest logic");
+});
+Run("normal and multiplayer runs retain the game's restart", () =>
+{
+    foreach (var multiplayer in new[] { false, true })
+    {
+        Reset();
+        Wave.Data.IsMultiplayer = multiplayer;
+        Wave.Data.ChallengeDifficulty = multiplayer ? ChallengeDifficulty.Hard : ChallengeDifficulty.NotAChallenge;
+        Core.Input.QuickRestart.IsDown = true;
+        var (pause, quit) = RestartMenu();
+        openQuestRestart.Invoke(null, new[] { pause });
+        Check(confirmQuestRestart.Invoke(null, new[] { quit._quickRestartAreYouSurePanel }) is true,
+            "The mod intercepted a restart outside a local quest");
+        Check(!quit.ConfirmationOpened && quit.RetryCalls == 0, "The mod ran its quest flow outside a local quest");
+    }
 });
 
 // Inspect the actual built DLL and resolve its patch attributes against the
